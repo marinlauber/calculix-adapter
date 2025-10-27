@@ -1795,10 +1795,17 @@ void nonlingeo_precice(double **cop, ITG *nk, ITG **konp, ITG **ipkonp, char **l
     }
 
     /* determining the actual loads at the end of the new increment*/
-
+    // printf(" dtheta %f\n", dtheta);
+    // printf(" theta %f\n", theta);
+    // printf(" tper %f\n", *tper);
     reltime = theta + dtheta;
     time    = reltime * *tper;
     dtime   = dtheta * *tper;
+
+    if (*nmethod==1){
+      reltime = 1.0; // in static simulation, this sets the incremental loading, but we want complet loading
+    }
+    // printf(" reltime %f\n", reltime);
 
     FORTRAN(tempload, (xforcold, xforc, xforcact, iamforc, nforc, xloadold, xload,
                        xloadact, iamload, nload, ibody, xbody, nbody, xbodyold,
@@ -1811,6 +1818,11 @@ void nonlingeo_precice(double **cop, ITG *nk, ITG **konp, ITG **ipkonp, char **l
                        ntie, nmpc, ipompc, ikmpc, ilmpc, nodempc, coefmpc, ipobody,
                        iponoel, inoel, ipkon, kon, ielprop, prop, ielmat, shcon, nshcon,
                        rhcon, nrhcon, cocon, ncocon, ntmat_, lakon, set, nset));
+    // if (*nmethod==1){
+    //   reltime = theta + dtheta; // in static simulation, this sets the incremental loading, but we want complet loading
+    // }
+    printf(" reltime %f\n", reltime);
+
 
     for (i = 0; i < 3; i++) {
       cam[i] = 0.;
