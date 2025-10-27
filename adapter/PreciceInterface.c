@@ -68,35 +68,26 @@ void Precice_AdjustSolverTimestep(SimulationData *sim)
 {
   double precice_dt = precicec_getMaxTimeStepSize();
 
+  // Compute the time step size of CalculiX
+  double solver_dt = (*sim->dtheta) * (*sim->tper);
+
+  // Synchronize CalculiX time step with preCICE time window end
+  double dt = fmin(precice_dt, solver_dt);
+
+  // Normalize the agreed-on time step size
+  double new_dtheta = dt / (*sim->tper);
+
   if (isSteadyStateSimulation(sim->nmethod)) {
     printf("Adjusting time step for steady-state step\n");
-    fflush(stdout);
-
-    // For steady-state simulations, we will always compute the converged steady-state solution in one coupling step
-    *sim->theta  = 0;
-    *sim->tper   = 1;
-    *sim->dtheta = 1;
-
-    // Set the solver time step to be the same as the coupling time step
-    sim->solver_dt = precice_dt;
   } else {
-    // Compute the time step size of CalculiX
-    double solver_dt = (*sim->dtheta) * (*sim->tper);
-
-    // Synchronize CalculiX time step with preCICE time window end
-    double dt = fmin(precice_dt, solver_dt);
-
-    // Normalize the agreed-on time step size
-    double new_dtheta = dt / (*sim->tper);
-
     printf("Adjusting time step for transient step\n");
-    printf("precice_dt = %f, ccx_dt = %f (dtheta = %f, tper = %f) -> dt = %f (dtheta = %f)\n", precice_dt, solver_dt, *sim->dtheta, *sim->tper, dt, new_dtheta);
-    fflush(stdout);
-
-    // Update dt and dtheta
-    *sim->dtheta   = new_dtheta;
-    sim->solver_dt = dt;
   }
+  printf("precice_dt = %f, ccx_dt = %f (dtheta = %f, tper = %f) -> dt = %f (dtheta = %f)\n", precice_dt, solver_dt, *sim->dtheta, *sim->tper, dt, new_dtheta);
+  fflush(stdout);
+
+  // Update dt and dtheta
+  *sim->dtheta   = new_dtheta;
+  sim->solver_dt = dt;
 }
 
 void Precice_Advance(SimulationData *sim)
@@ -394,13 +385,8 @@ void Precice_WriteCouplingData(SimulationData *sim)
         printf("Writing DISPLACEMENTDELTAS coupling data.\n");
         break;
       case VELOCITIES:
-        if (isQuasi2D3D(interfaces[i]->quasi2D3D)) {
-          getNodeVelocities(interfaces[i]->nodeIDs, interfaces[i]->numNodes, interfaces[i]->dimCCX, sim->veold, sim->mt, interfaces[i]->mappingQuasi2D3D->bufferVector3D);
-          consistentVectorWrite(interfaces[i]->mappingQuasi2D3D, interfaces[i]->couplingMeshName, interfaces[i]->velocities);
-        } else {
-          getNodeVelocities(interfaces[i]->nodeIDs, interfaces[i]->numNodes, interfaces[i]->dimCCX, sim->veold, sim->mt, interfaces[i]->nodeVectorData);
-          precicec_writeData(interfaces[i]->couplingMeshName, interfaces[i]->velocities, interfaces[i]->numNodes, interfaces[i]->preciceNodeIDs, interfaces[i]->nodeVectorData);
-        }
+        getNodeVelocities(interfaces[i]->nodeIDs, interfaces[i]->numNodes, interfaces[i]->dim, sim->veold, sim->mt, interfaces[i]->nodeVectorData);
+        precicec_writeData(interfaces[i]->couplingMeshName, interfaces[i]->velocities, interfaces[i]->numNodes, interfaces[i]->preciceNodeIDs, interfaces[i]->nodeVectorData);
         printf("Writing VELOCITIES coupling data.\n");
         break;
       case POSITIONS:
